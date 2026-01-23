@@ -56,7 +56,7 @@ FCIDUMP read_fcidump(const std::string& filename) {
     double value;
     int i, j, k, l;
 
-    while (file >> value >> i >> j >> k >> l) {
+    while (file >> value >> i >> l >> j >> k) {
 
         // Nuclear repulsion energy
         if (i == 0 && j == 0 && k == 0 && l == 0) {
@@ -67,31 +67,29 @@ FCIDUMP read_fcidump(const std::string& filename) {
         // Convert to 0-based indices
         i--; j--; k--; l--;
 
-        if (k == -1 && l == -1) {
+        if (j == -1 && k == -1) {
             // 1-electron integral
-            // std::cout << idx2(i, j, n) << " "  << value << std::endl;
 
-            fcidump.h1[idx2(i, j, n)] = value;
-            fcidump.h1[idx2(j, i, n)] = value; // hermitian
+            // a_i a_j^ (i > j)
+            fcidump.h1[idx2(i, l, n)] = value;
+            fcidump.h1[idx2(l, i, n)] = value; // hermitian
+
         } else {
             // 2-electron integral (ij|kl)
 
-            std::cout << "transition: " << i << " " << j << " / " << k << " " << l << "|" << value << std::endl;
-
-            // Exploit permutational symmetry
-            // std::cout << idx4(j, i, k, l, n) << std::endl;
-
+            // a_i a_j a_k^ a_l^ (i j -> k l)
             fcidump.h2[idx4(i, j, k, l, n)] = value/2;
-            fcidump.h2[idx4(j, i, k, l, n)] = value/2;
+            fcidump.h2[idx4(i, k, j, l, n)] = value/2;
 
-            fcidump.h2[idx4(i, j, l, k, n)] = value/2;
-            fcidump.h2[idx4(j, i, l, k, n)] = value/2;
+            fcidump.h2[idx4(l, j, k, i, n)] = value/2;
+            fcidump.h2[idx4(l, k, j, i, n)] = value/2;
 
             fcidump.h2[idx4(k, l, i, j, n)] = value/2;
-            fcidump.h2[idx4(l, k, i, j, n)] = value/2;
+            fcidump.h2[idx4(k, i, l, j, n)] = value/2;
 
-            fcidump.h2[idx4(k, l, j, i, n)] = value/2;
-            fcidump.h2[idx4(l, k, j, i, n)] = value/2;
+            fcidump.h2[idx4(j, l, i, k, n)] = value/2;
+            fcidump.h2[idx4(j, i, l, k, n)] = value/2;
+
         }
     }
 
@@ -133,7 +131,7 @@ WFN read_determinants(const std::string& filename) {
             //throw std::runtime_error("Error reading header");
         }
 
-        wfn.dets.push_back({coeff, occ});
+        wfn.dets.push_back({-coeff, occ});
     }
     return wfn;
 }

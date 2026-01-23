@@ -19,7 +19,7 @@ int excitation_sign(const std::vector<int>& bits, int i, int a) {
     return sign;
 }
 
-/*
+
 int fermionic_sign_single(const std::vector<int>& occ, int p) {
     int count = 0;
     for (int k = 0; k < p; ++k)
@@ -53,7 +53,6 @@ int excitation_sign_double(
 
     return sign;
 }
-*/
 
 
 double projected_variance(const FCIDUMP& fcidump, const WFN& wfn) {
@@ -69,29 +68,30 @@ double projected_variance(const FCIDUMP& fcidump, const WFN& wfn) {
 
         // Mapping a spinorbitals
         std::vector<int> ref_bits = occupation_to_spinorbitals(det.occupation);
-        std::cout << "REF " << ref_bits[0] << ref_bits[1] << ref_bits[2] << ref_bits[3] << ref_bits[4] << ref_bits[5] << std::endl;
+        std::cout << "REF " << ref_bits[0] << ref_bits[1] << ref_bits[2] << ref_bits[3] << std::endl;
 
         double cI = det.coefficient;
 
         // --- Singles ---
-        for (int i = 0; i < nspin; ++i) if (ref_bits[i] == 1) {
+        for (int i = 0; i < nspin; ++i) {
             for (int a = 0; a < nspin; ++a) {
-                continue;
 
-                // check spin symmetry
-                if ((i - a) % 2 != 0) continue;
+                // Slater-Condon rules
+                if (spin(i) != spin(a)) continue;
 
+                // apply hamiltonian into state
                 std::vector<int> bitsA = ref_bits;
                 if (bitsA[i] == 0) continue;
                 bitsA[i] = 0;
                 if (bitsA[a] == 1) continue;
                 bitsA[a] = 1;
 
-                std::cout << std::endl;
-                std::cout << "transition: " << i << " / " << a << std::endl;
-                std::cout << "vector " << bitsA[0] << bitsA[1] << bitsA[2] << bitsA[3] << bitsA[4] << bitsA[5] << std::endl;
-
                 double hAI = fcidump.h1[idx2(a/2, i/2, norb)]; // 1e
+                if (hAI == 0) continue;
+
+                std::cout << std::endl;
+                std::cout << "transition: " << i << " / " << a << " [ " << i/2 << " / " << a/2 << " ] " << std::endl;
+                std::cout << "vector " << bitsA[0] << bitsA[1] << bitsA[2] << bitsA[3] << std::endl;
 
                 int sign = excitation_sign(ref_bits, i, a);
                 std::string key = spinorbitals_to_occupation(bitsA);
@@ -106,14 +106,18 @@ double projected_variance(const FCIDUMP& fcidump, const WFN& wfn) {
         for (int j = 0; j < nspin; ++j)
         for (int a = 0; a < nspin; ++a)
         for (int b = 0; b < nspin; ++b) {
+            // continue;
 
 
             // Slater-Condon rules
             bool direct = (spin(i) == spin(a)) && (spin(j) == spin(b));
             bool exchange = (spin(i) == spin(b)) && (spin(j) == spin(a));
+            if (!exchange) continue;
 
-            if (!(direct || exchange)) continue;
+            // check operator algebra
+            //if (i == j || a == b) continue;
 
+            // apply hamiltonian into state
             std::vector<int> bitsA = ref_bits;
             if (bitsA[i] == 0) continue;
             bitsA[i] = 0;
@@ -124,16 +128,19 @@ double projected_variance(const FCIDUMP& fcidump, const WFN& wfn) {
             if (bitsA[b] == 1) continue;
             bitsA[b] = 1;
 
-            std::cout << std::endl;
-            std::cout << "transition: " << i << " " << j << " / " << a << " " << b << std::endl;
-            std::cout << "vector " << bitsA[0] << bitsA[1] << bitsA[2] << bitsA[3] << bitsA[4] << bitsA[5] << std::endl;
+            double hAI = fcidump.h2[idx4(i/2, j/2, a/2, b/2, norb)];
+            if (hAI == 0) continue;
 
-            // i a^ j b^
-            double hAI = fcidump.h2[idx4(i/2, a/2, j/2, b/2, norb)] / 2;
-            int sign = - excitation_sign(ref_bits, i, a) * excitation_sign(ref_bits, j, b);
-            //int sign = excitation_sign_double(ref_bits, b, j, a, i);
+            std::cout << std::endl;
+            std::cout << "transition: " << i << " " << j << " / " << a << " " << b <<
+                " [" << i/2 << " " << j/2 << " / " << a/2 << " " << b/2 << "]" <<std::endl;
+            std::cout << "vector " << bitsA[0] << bitsA[1] << bitsA[2] << bitsA[3]  << std::endl;
+
+            int sign = excitation_sign_double(ref_bits, i, j, a, b);
             std::string key = spinorbitals_to_occupation(bitsA);
             acc[key] += cI * sign * hAI;
+
+            std::cout << "coefficient " << hAI << std::endl;
             std::cout << "**> " << key << " " << sign << " " << hAI << " " << acc[key] << std::endl;
         }
     }
@@ -159,23 +166,24 @@ double projected_variance(const FCIDUMP& fcidump, const WFN& wfn) {
         );
 
         if (! found) {
-            std::cout << "not found: " << key << " : " << value << std::endl;
+            std::cout << "outside: " << key << " : " << value << std::endl;
             var += kv.second * kv.second;
+        } else {
+            std::cout << "inside: " << key << " : " << value << std::endl;
         }
     }
     return var;
 }
 
 int main() {
-    FCIDUMP fcidump = read_fcidump("/Users/abel/CLionProjects/variance/simple/FCIDUMP");
+    FCIDUMP fcidump = read_fcidump("/Users/abel/TEST/DICE/FCIDUMP");
     std::cout << "n_orb = " << fcidump.norb << std::endl;
 
     print_fcidump(fcidump);
 
     //return 0;
 
-    WFN wfn = read_determinants("/Users/abel/CLionProjects/variance/simple/dets.bin");
-
+    WFN wfn = read_determinants("/Users/abel/TEST/DICE/dets.bin");
 
     // Test Print determinants
     for (const auto& d : wfn.dets) {
