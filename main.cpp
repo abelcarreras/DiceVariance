@@ -68,7 +68,7 @@ double projected_variance(const FCIDUMP& fcidump, const WFN& wfn) {
 
         // Mapping a spinorbitals
         std::vector<int> ref_bits = occupation_to_spinorbitals(det.occupation);
-        std::cout << "REF " << ref_bits[0] << ref_bits[1] << ref_bits[2] << ref_bits[3] << std::endl;
+        // std::cout << "REF " << ref_bits[0] << ref_bits[1] << ref_bits[2] << ref_bits[3] << std::endl;
 
         double cI = det.coefficient;
 
@@ -89,15 +89,19 @@ double projected_variance(const FCIDUMP& fcidump, const WFN& wfn) {
                 double hAI = fcidump.h1[idx2(a/2, i/2, norb)]; // 1e
                 if (hAI == 0) continue;
 
-                std::cout << std::endl;
-                std::cout << "transition: " << i << " / " << a << " [ " << i/2 << " / " << a/2 << " ] " << std::endl;
-                std::cout << "vector " << bitsA[0] << bitsA[1] << bitsA[2] << bitsA[3] << std::endl;
 
                 int sign = excitation_sign(ref_bits, i, a);
                 std::string key = spinorbitals_to_occupation(bitsA);
 
                 acc[key] += cI * sign * hAI;
+
+                #ifndef NDEBUG
+                std::cout << std::endl;
+                std::cout << "transition: " << i << " / " << a << " [ " << i/2 << " / " << a/2 << " ] " << std::endl;
+                std::cout << "vector " << bitsA[0] << bitsA[1] << bitsA[2] << bitsA[3] << std::endl;
                 std::cout << ">>> " << key << " " << sign << " " << hAI << " " << acc[key] << std::endl;
+                #endif
+
             }
         }
 
@@ -131,29 +135,32 @@ double projected_variance(const FCIDUMP& fcidump, const WFN& wfn) {
             double hAI = fcidump.h2[idx4(i/2, j/2, a/2, b/2, norb)];
             if (hAI == 0) continue;
 
-            std::cout << std::endl;
-            std::cout << "transition: " << i << " " << j << " / " << a << " " << b <<
-                " [" << i/2 << " " << j/2 << " / " << a/2 << " " << b/2 << "]" <<std::endl;
-            std::cout << "vector " << bitsA[0] << bitsA[1] << bitsA[2] << bitsA[3]  << std::endl;
-
             int sign = excitation_sign_double(ref_bits, i, j, a, b);
             std::string key = spinorbitals_to_occupation(bitsA);
             acc[key] += cI * sign * hAI;
 
+            #ifndef NDEBUG
+            std::cout << std::endl;
+            std::cout << "transition: " << i << " " << j << " / " << a << " " << b <<
+                " [" << i/2 << " " << j/2 << " / " << a/2 << " " << b/2 << "]" <<std::endl;
+            std::cout << "vector " << bitsA[0] << bitsA[1] << bitsA[2] << bitsA[3]  << std::endl;
             std::cout << "coefficient " << hAI << std::endl;
             std::cout << "**> " << key << " " << sign << " " << hAI << " " << acc[key] << std::endl;
+            #endif
         }
     }
 
     // determinats list
     std::cout << std::endl;
 
+    #ifndef NDEBUG
     std::cout << "Determinants list" << std::endl;
     for (const auto& det : wfn.dets) std::cout << det.occupation << std::endl;
     std::cout << std::endl;
+    #endif
 
     // --- Sum squares for variance ---
-    std::cout << "Final calculation" << std::endl;
+    std::cout << "Operated state (H | psi >)" << std::endl;
     double var = 0.0;
     for (const auto& kv : acc) {
         const std::string& key = kv.first;
@@ -166,10 +173,10 @@ double projected_variance(const FCIDUMP& fcidump, const WFN& wfn) {
         );
 
         if (! found) {
-            std::cout << "outside: " << key << " : " << value << std::endl;
+            std::cout << "outside : " << key << " : " << value << std::endl;
             var += kv.second * kv.second;
         } else {
-            std::cout << "inside: " << key << " : " << value << std::endl;
+            std::cout << "inside  : " << key << " : " << value << std::endl;
         }
     }
     return var;
@@ -179,20 +186,21 @@ int main() {
     FCIDUMP fcidump = read_fcidump("/Users/abel/TEST/DICE/FCIDUMP");
     std::cout << "n_orb = " << fcidump.norb << std::endl;
 
+    #ifndef NDEBUG
     print_fcidump(fcidump);
-
-    //return 0;
+    #endif
 
     WFN wfn = read_determinants("/Users/abel/TEST/DICE/dets.bin");
 
     // Test Print determinants
+    std::cout << std::endl << "Wave function" << std::endl;
     for (const auto& d : wfn.dets) {
-        std::cout << "coef = " << d.coefficient << "  occupied = " << d.occupation << "\n";
+        std::cout << "det : " << d.occupation << " : " << d.coefficient <<  "\n";
     }
 
     // compute projected variance here
     double variance = projected_variance(fcidump, wfn);
-    std::cout << "Variance: " << variance << std::endl;
+    std::cout << std::endl << "Final variance: " << variance << std::endl;
 
     return 0;
 }
