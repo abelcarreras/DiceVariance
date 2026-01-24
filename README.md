@@ -4,14 +4,14 @@ DiceVariance
 C++ implementation to compute the projected variance $\sigma^2$ 
 from a selected wave function computed using Dice (https://github.com/sanshar/Dice).
 
-$$
+```math
 \sigma^2
 =
 \sum_{A \notin \psi}
 \left(
 \sum_{I \in \psi} c_I \, h_{AI}
 \right)^2
-$$
+```
 
 where $\psi$ is a selected-CI state, $I$ and $A$ are the set of configurations
 included and not included in the selected-CI state respectively, 
