@@ -1,7 +1,7 @@
 DiceVariance
 ============
 C++ implementation to compute the projected variance $\sigma^2$ 
-from a selected wave function computed using Dice (https://github.com/sanshar/Dice).
+from a selected-CI wave function computed with Dice (https://github.com/sanshar/Dice).
 
 ```math
 \sigma^2
