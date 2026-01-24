@@ -5,7 +5,6 @@ C++ implementation to compute the projected variance $\sigma^2$
 from a selected wave function computed using Dice (https://github.com/sanshar/Dice).
 
 $$
-\displaystyle
 \sigma^2
 =
 \sum_{A \notin \psi}
