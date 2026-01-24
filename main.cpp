@@ -6,9 +6,8 @@
 #include <unordered_map>
 #include <unordered_set>
 
-//
-int excitation_sign(const std::vector<int>& bits, int i, int a) {
-    // Signe fermiónic: compta electrons ocupats entre posicions i i a
+
+int excitation_sign_fast(const std::vector<int>& bits, int i, int a) {
     if (i == a) return 1;
     int sign = 1;
     int start = std::min(i, a);
@@ -19,7 +18,6 @@ int excitation_sign(const std::vector<int>& bits, int i, int a) {
     return sign;
 }
 
-
 int fermionic_sign_single(const std::vector<int>& occ, int p) {
     int count = 0;
     for (int k = 0; k < p; ++k)
@@ -28,32 +26,53 @@ int fermionic_sign_single(const std::vector<int>& occ, int p) {
 }
 
 int excitation_sign_double(
-    const std::vector<int>& ref,
+    std::vector<int>& occ,
     int i, int j,
     int a, int b
 ) {
     int sign = +1;
-    std::vector<int> occ = ref;
 
     // annihilate i
     sign *= fermionic_sign_single(occ, i);
+    if (occ[i] == 0) return 0;
     occ[i] = 0;
 
     // annihilate j
     sign *= fermionic_sign_single(occ, j);
+    if (occ[j] == 0) return 0;
     occ[j] = 0;
 
     // create a
     sign *= fermionic_sign_single(occ, a);
+    if (occ[a] == 1) return 0;
     occ[a] = 1;
 
     // create b
     sign *= fermionic_sign_single(occ, b);
+    if (occ[b] == 1) return 0;
     occ[b] = 1;
 
     return sign;
 }
 
+int excitation_sign_single(
+    std::vector<int>& occ,
+    int i, int a
+) {
+    int sign = +1;
+
+    // annihilate i
+    sign *= fermionic_sign_single(occ, i);
+    if (occ[i] == 0) return 0;
+    occ[i] = 0;
+
+    // create a
+    sign *= fermionic_sign_single(occ, a);
+    if (occ[a] == 1) return 0;
+    occ[a] = 1;
+
+    return sign;
+}
 
 double projected_variance(const FCIDUMP& fcidump, const WFN& wfn) {
     int norb = fcidump.norb;
@@ -61,6 +80,9 @@ double projected_variance(const FCIDUMP& fcidump, const WFN& wfn) {
 
     std::unordered_map<std::string, double> acc;
     std::unordered_map<std::string, double> ref_dic;
+    std::string key;
+    int sign;
+    double hAI;
 
     for (const auto& det : wfn.dets) {
 
@@ -79,20 +101,15 @@ double projected_variance(const FCIDUMP& fcidump, const WFN& wfn) {
                 // Slater-Condon rules
                 if (spin(i) != spin(a)) continue;
 
-                // apply hamiltonian into state
+                // apply excitation to reference configuration
                 std::vector<int> bitsA = ref_bits;
-                if (bitsA[i] == 0) continue;
-                bitsA[i] = 0;
-                if (bitsA[a] == 1) continue;
-                bitsA[a] = 1;
+                sign = excitation_sign_single(bitsA, i, a);
+                if (sign == 0) continue;
 
-                double hAI = fcidump.h1[idx2(a/2, i/2, norb)]; // 1e
+                hAI = fcidump.h1[idx2(a/2, i/2, norb)]; // 1e
                 if (hAI == 0) continue;
 
-
-                int sign = excitation_sign(ref_bits, i, a);
-                std::string key = spinorbitals_to_occupation(bitsA);
-
+                key = spinorbitals_to_occupation(bitsA);
                 acc[key] += cI * sign * hAI;
 
                 #ifndef NDEBUG
@@ -110,33 +127,21 @@ double projected_variance(const FCIDUMP& fcidump, const WFN& wfn) {
         for (int j = 0; j < nspin; ++j)
         for (int a = 0; a < nspin; ++a)
         for (int b = 0; b < nspin; ++b) {
-            // continue;
-
 
             // Slater-Condon rules
             bool direct = (spin(i) == spin(a)) && (spin(j) == spin(b));
             bool exchange = (spin(i) == spin(b)) && (spin(j) == spin(a));
             if (!exchange) continue;
 
-            // check operator algebra
-            //if (i == j || a == b) continue;
-
-            // apply hamiltonian into state
+            // apply excitation to reference configuration
             std::vector<int> bitsA = ref_bits;
-            if (bitsA[i] == 0) continue;
-            bitsA[i] = 0;
-            if (bitsA[j] == 0) continue;
-            bitsA[j] = 0;
-            if (bitsA[a] == 1) continue;
-            bitsA[a] = 1;
-            if (bitsA[b] == 1) continue;
-            bitsA[b] = 1;
+            sign = excitation_sign_double(bitsA, i, j, a, b);
+            if (sign == 0) continue;
 
-            double hAI = fcidump.h2[idx4(i/2, j/2, a/2, b/2, norb)];
+            hAI = fcidump.h2[idx4(i/2, j/2, a/2, b/2, norb)];
             if (hAI == 0) continue;
 
-            int sign = excitation_sign_double(ref_bits, i, j, a, b);
-            std::string key = spinorbitals_to_occupation(bitsA);
+            key = spinorbitals_to_occupation(bitsA);
             acc[key] += cI * sign * hAI;
 
             #ifndef NDEBUG
