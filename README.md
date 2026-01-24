@@ -11,8 +11,8 @@ from a selected wave function computed using Dice (https://github.com/sanshar/Di
 \left(
 \sum_{I \in \psi} c_I \, h_{AI}
 \right)^2
-```
-
+```  
+  
 where $\psi$ is a selected-CI state, $I$ and $A$ are the set of configurations
 included and not included in the selected-CI state respectively, 
 $h_{AI}$ is the coefficient of the Hamiltonian that connects I and A and $C_I$
