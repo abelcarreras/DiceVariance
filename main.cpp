@@ -187,14 +187,14 @@ double projected_variance(const FCIDUMP& fcidump, const WFN& wfn) {
 }
 
 int main() {
-    FCIDUMP fcidump = read_fcidump("/Users/abel/TEST/DICE/FCIDUMP");
+    FCIDUMP fcidump = read_fcidump("FCIDUMP");
     std::cout << "n_orb = " << fcidump.norb << std::endl;
 
     #ifndef NDEBUG
     print_fcidump(fcidump);
     #endif
 
-    WFN wfn = read_determinants("/Users/abel/TEST/DICE/dets.bin");
+    WFN wfn = read_determinants("dets.bin");
 
     // Test Print determinants
     std::cout << std::endl << "Wave function" << std::endl;
