@@ -16,7 +16,7 @@ void print_fcidump(FCIDUMP fcidump) {
             if (spin(i) != spin(a)) continue;
 
             coeff = fcidump.h1[idx2(i/2, a/2, nspin/2)];
-            if (abs(coeff) > 1e-5) std::cout << i << " / " << a <<
+            if (std::abs(coeff) > 1e-5) std::cout << i << " / " << a <<
                 " [ " << i/2 << " / " << a/2 <<  " ]" << " | " << coeff << std::endl;
         }
 
@@ -31,7 +31,7 @@ void print_fcidump(FCIDUMP fcidump) {
 
                     coeff = fcidump.h2[idx4(i/2, j/2, a/2, b/2, nspin/2)];
 
-                    if (abs(coeff) > 1e-5) std::cout << i << " " << j << " / " << a << " " << b <<
+                    if (std::abs(coeff) > 1e-5) std::cout << i << " " << j << " / " << a << " " << b <<
                         "  [ " << i/2 << " " << j/2 << " / " << a/2 << " " << b/2 << " ] | " << coeff << " "  << std::endl;
 
                 }
