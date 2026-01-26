@@ -128,10 +128,9 @@ double projected_variance(const FCIDUMP& fcidump, const WFN& wfn) {
         for (int a = 0; a < nspin; ++a)
         for (int b = 0; b < nspin; ++b) {
 
-            // Slater-Condon rules
-            bool direct = (spin(i) == spin(a)) && (spin(j) == spin(b));
-            bool exchange = (spin(i) == spin(b)) && (spin(j) == spin(a));
-            if (!exchange) continue;
+            // spin restrictions (exchange + direct removing double counting)
+            // leaves only: aaaa bbbb abba & baab
+            if (!((spin(i) == spin(b)) && (spin(j) == spin(a)))) continue;
 
             // apply excitation to reference configuration
             std::vector<int> bitsA = ref_bits;

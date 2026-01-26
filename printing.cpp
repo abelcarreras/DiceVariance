@@ -24,18 +24,15 @@ void print_fcidump(FCIDUMP fcidump) {
         for (int j = 0; j < nspin; ++j)
             for (int a = 0; a < nspin; ++a)
                 for (int b = 0; b < nspin; ++b) {
-                    // check operator algebra
-                    // if (i == j || a == b) continue;
 
-                    // Slater-Condon rules
-                    bool direct = (spin(i) == spin(a)) && (spin(j) == spin(b));
-                    bool exchange = (spin(i) == spin(b)) && (spin(j) == spin(a));
-                    if (!exchange) continue;
+                    // spin restrictions (exchange + direct removing double counting)
+                    // leaves only: aaaa bbbb abba & baab
+                    if (!((spin(i) == spin(b)) && (spin(j) == spin(a)))) continue;
 
                     coeff = fcidump.h2[idx4(i/2, j/2, a/2, b/2, nspin/2)];
 
                     if (abs(coeff) > 1e-5) std::cout << i << " " << j << " / " << a << " " << b <<
-                        "  [ " << i/2 << " " << j/2 << " / " << a/2 << " " << b/2 << " | " << coeff << " "  << std::endl;
+                        "  [ " << i/2 << " " << j/2 << " / " << a/2 << " " << b/2 << " ] | " << coeff << " "  << std::endl;
 
                 }
 }
