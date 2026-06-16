@@ -24,6 +24,7 @@ To compile DiceVariance use cmake as follows
 mkdir build
 cd build
 cmake ..
+make
 ```
 
 Usage
