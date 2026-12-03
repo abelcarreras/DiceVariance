@@ -46,6 +46,8 @@ DiceVar            # prints the projected variance and timings
 DiceVar --verbose  # also lists the wave function and every component of H|psi>
 ```
 
+Up to 256 orbitals are supported; the number of orbitals in FCIDUMP and dets.bin must match.
+
 To generate dets.bin prepare a Dice calculation using the 
 following keyword in the input:
 

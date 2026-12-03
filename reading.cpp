@@ -49,8 +49,9 @@ FCIDUMP read_fcidump(const std::string& filename) {
     }
 
     int n = fcidump.norb;
-    fcidump.h1.assign(n*n, 0.0);
-    fcidump.h2.assign(n*n*n*n, 0.0);
+    const size_t nn = size_t(n) * n;
+    fcidump.h1.assign(nn, 0.0);
+    fcidump.h2.assign(nn * nn, 0.0);
 
     // Now read integrals
     double value;

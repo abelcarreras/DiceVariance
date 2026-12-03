@@ -29,12 +29,14 @@ struct FCIDUMP {
     std::vector<double> h2; // size norb^4
 };
 
+// Indices are computed in size_t: norb^4 overflows int for norb > 215
 inline size_t idx2(int p, int q, int norb) {
-    return p*norb + q;
+    return size_t(p)*norb + q;
 }
 
 inline size_t idx4(int p, int q, int r, int s, int norb) {
-    return ((p*norb + q)*norb + r)*norb + s;
+    const size_t n = norb;
+    return ((size_t(p)*n + q)*n + r)*n + s;
 }
 
 // IO functions
