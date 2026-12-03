@@ -49,6 +49,16 @@ inline Det<W> unoccupied(const Det<W>& mask, const Det<W>& d) {
     return r;
 }
 
+// Bits of d strictly above position p
+template <int W>
+inline Det<W> bits_above(const Det<W>& d, int p) {
+    Det<W> r = d;
+    const int k = p >> 6;
+    for (int q = 0; q < k; ++q) r.w[q] = 0;
+    r.w[k] &= ~((std::uint64_t{2} << (p & 63)) - 1);  // 2 << 63 wraps to 0: clears the whole word
+    return r;
+}
+
 // Call f(p) for every set bit p of m, in increasing order
 template <int W, class F>
 inline void for_each_set_bit(const Det<W>& m, F&& f) {

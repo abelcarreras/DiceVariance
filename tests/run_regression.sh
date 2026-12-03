@@ -2,7 +2,7 @@
 # Run DiceVar on each example case and compare the final variance with its
 # reference value.
 #
-# usage: run_regression.sh <DiceVar binary> <examples dir> <reference file> [rel_tol]
+# usage: run_regression.sh <DiceVar binary> <examples dir> <reference file> [rel_tol (default 1e-12)]
 #
 # The reference file lists "<case> <variance>" pairs ('#' starts a comment);
 # <case> is a subdirectory of <examples dir> holding FCIDUMP and dets.bin.
@@ -18,7 +18,7 @@ fi
 bin="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 examples=$2
 reffile=$3
-rtol=${4:-1e-10}
+rtol=${4:-1e-12}
 
 ran=0
 failed=0

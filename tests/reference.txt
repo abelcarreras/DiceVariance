@@ -1,5 +1,6 @@
 # Reference projected variances, one "<case> <variance>" pair per line.
 # <case> is a subdirectory of the examples directory holding FCIDUMP and dets.bin.
-# Values computed with the original implementation (commit 56d3169), 17 significant digits.
+# Values are the exactly rounded sums (Python math.fsum) of the squared H|psi>
+# components printed to 17 digits by the original implementation (commit 56d3169).
 small  0.080484211510460382
-large  0.085425735168025249
+large  0.085425735168029718

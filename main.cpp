@@ -4,6 +4,7 @@
 #include <iomanip>
 #include <limits>
 #include <chrono>
+#include <cmath>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -17,14 +18,26 @@ double seconds_since(Clock::time_point start) {
 // Accumulate H|psi> on every configuration connected to psi by single and
 // double excitations (configurations of psi included).
 //
-// Only the excitations allowed by the occupations of each determinant are
-// generated, in the same order as a full loop over all (i, a) and (i, j, a, b)
-// would visit them, so every component of H|psi> is summed exactly as before.
+// H = sum_pq h_pq a+_p a_q + 1/2 sum_pqrs (pq|rs) a+_p a+_r a_s a_q over
+// spin-orbitals. For each determinant I of psi every connected configuration
+// A gets a single update with the full <A|H|I>:
+//  - diagonal:  sum_i h_ii + sum_{i<j} [(ii|jj) - d(i,j) (ij|ji)]
+//  - single k -> c:  h_ck + sum_{l != k} [(kc|ll) - d(k,l) (kl|lc)]
+//  - double i<j -> a,b:  (ib|ja) - d(i,j) (ia|jb), with a < b for equal spins,
+//    and a with the spin of j, b with the spin of i for opposite spins
+// where d(p,q) is 1 for equal spins, 0 otherwise; the fermionic sign of the
+// excitation multiplies the singles and doubles. A configuration is updated
+// whenever any integral in its element is nonzero.
 template <int W>
 DetMap<W> apply_hamiltonian(const FCIDUMP& fcidump, const WFN& wfn, const std::vector<Det<W>>& dets) {
     const int norb = fcidump.norb;
     const std::vector<double>& h1 = fcidump.h1;
     const std::vector<double>& h2 = fcidump.h2;
+
+    // h_pq and (pq|rs) in chemists' notation for spatial orbitals
+    // (read_fcidump stores h2[p,r,s,q] = (pq|rs)/2)
+    const auto hcore = [&](int p, int q) { return h1[idx2(p, q, norb)]; };
+    const auto eri = [&](int p, int q, int r, int s) { return 2.0 * h2[idx4(p, r, s, q, norb)]; };
 
     // spin-orbitals of each spin (spin-orbital p has spin p % 2)
     const Det<W> spin_orbitals[2] = {spin_mask<W>(norb, 0), spin_mask<W>(norb, 1)};
@@ -35,56 +48,89 @@ DetMap<W> apply_hamiltonian(const FCIDUMP& fcidump, const WFN& wfn, const std::v
         const Det<W>& ref = dets[I];
         const double cI = wfn.dets[I].coefficient;
 
-        // --- Singles: annihilate i, create a (same spin; a == i is the diagonal) ---
-        for_each_set_bit(ref, [&](int i) {
-            const int parity_i = parity_below(ref, i);
+        // empty spin-orbitals of each spin
+        const Det<W> virt[2] = {unoccupied(spin_orbitals[0], ref), unoccupied(spin_orbitals[1], ref)};
+
+        // --- Diagonal ---
+        {
+            double hII = 0.0;
+            bool nonzero = false;
+            for_each_set_bit(ref, [&](int i) {
+                const double h = hcore(i / 2, i / 2);
+                hII += h;
+                nonzero |= (h != 0);
+                for_each_set_bit(bits_above(ref, i), [&](int j) {
+                    const double coulomb = eri(i / 2, i / 2, j / 2, j / 2);
+                    const double exchange = ((i & 1) == (j & 1)) ? eri(i / 2, j / 2, j / 2, i / 2) : 0.0;
+                    hII += coulomb - exchange;
+                    nonzero |= (coulomb != 0 || exchange != 0);
+                });
+            });
+            if (nonzero) {
+                double& value = acc[ref];
+                value += cI * hII;
+
+                #ifdef DICEVAR_TRACE
+                std::cout << "\ndiagonal: " << det_to_occupation(ref, norb) << " " << hII << " " << value << std::endl;
+                #endif
+            }
+        }
+
+        // --- Singles: k -> c, same spin ---
+        for_each_set_bit(ref, [&](int k) {
+            const int parity_k = parity_below(ref, k);
             Det<W> d1 = ref;
-            d1.clear(i);
+            d1.clear(k);
 
-            for_each_set_bit(unoccupied(spin_orbitals[i & 1], d1), [&](int a) {
-                const double hAI = h1[idx2(a / 2, i / 2, norb)];
-                if (hAI == 0) return;
+            for_each_set_bit(virt[k & 1], [&](int c) {
+                double hAI = hcore(c / 2, k / 2);
+                bool nonzero = (hAI != 0);
+                for_each_set_bit(d1, [&](int l) {
+                    const double coulomb = eri(k / 2, c / 2, l / 2, l / 2);
+                    const double exchange = ((k & 1) == (l & 1)) ? eri(k / 2, l / 2, l / 2, c / 2) : 0.0;
+                    hAI += coulomb - exchange;
+                    nonzero |= (coulomb != 0 || exchange != 0);
+                });
+                if (!nonzero) return;
 
-                const int sign = (parity_i ^ parity_below(d1, a)) ? -1 : 1;
+                const int sign = (parity_k ^ parity_below(d1, c)) ? -1 : 1;
                 Det<W> A = d1;
-                A.set(a);
+                A.set(c);
                 double& value = acc[A];
                 value += cI * sign * hAI;
 
                 #ifdef DICEVAR_TRACE
                 std::cout << std::endl;
-                std::cout << "transition: " << i << " / " << a << " [ " << i/2 << " / " << a/2 << " ] " << std::endl;
+                std::cout << "transition: " << k << " / " << c << " [ " << k/2 << " / " << c/2 << " ] " << std::endl;
                 std::cout << ">>> " << det_to_occupation(A, norb) << " " << sign << " " << hAI << " " << value << std::endl;
                 #endif
             });
         });
 
-        // --- Doubles: annihilate i, j; create a, b ---
-        // spin restrictions (exchange + direct removing double counting)
-        // leave only: aaaa bbbb abba & baab. Cases with a or b in {i, j} are
-        // kept: they carry the two-electron part of the single excitations
-        // and of the diagonal.
+        // --- Doubles: i < j -> a, b ---
         for_each_set_bit(ref, [&](int i) {
             const int parity_i = parity_below(ref, i);
             Det<W> d1 = ref;
             d1.clear(i);
 
-            for_each_set_bit(d1, [&](int j) {
+            for_each_set_bit(bits_above(d1, i), [&](int j) {
                 const int parity_ij = parity_i ^ parity_below(d1, j);
                 Det<W> d2 = d1;
                 d2.clear(j);
+                const bool same_spin = (i & 1) == (j & 1);
 
-                // spin(a) == spin(j)
-                for_each_set_bit(unoccupied(spin_orbitals[j & 1], d2), [&](int a) {
+                // a has the spin of j, b the spin of i; for equal spins a < b
+                for_each_set_bit(virt[j & 1], [&](int a) {
                     const int parity_ija = parity_ij ^ parity_below(d2, a);
                     Det<W> d3 = d2;
                     d3.set(a);
-                    const double* h2_ija = &h2[idx4(i / 2, j / 2, a / 2, 0, norb)];
+                    const Det<W> b_choices = same_spin ? bits_above(virt[i & 1], a) : virt[i & 1];
 
-                    // spin(b) == spin(i)
-                    for_each_set_bit(unoccupied(spin_orbitals[i & 1], d3), [&](int b) {
-                        const double hAI = h2_ija[b / 2];
-                        if (hAI == 0) return;
+                    for_each_set_bit(b_choices, [&](int b) {
+                        const double direct = eri(i / 2, b / 2, j / 2, a / 2);
+                        const double exchange = same_spin ? eri(i / 2, a / 2, j / 2, b / 2) : 0.0;
+                        if (direct == 0 && exchange == 0) return;
+                        const double hAI = direct - exchange;
 
                         const int sign = (parity_ija ^ parity_below(d3, b)) ? -1 : 1;
                         Det<W> A = d3;
@@ -106,6 +152,23 @@ DetMap<W> apply_hamiltonian(const FCIDUMP& fcidump, const WFN& wfn, const std::v
 
     return acc;
 }
+
+// Neumaier (compensated) summation: the rounding error stays at the level of
+// the last digit instead of growing with the number of terms, so the result
+// barely depends on the order in which terms are added
+class CompensatedSum {
+public:
+    void add(double x) {
+        const double t = sum_ + x;
+        compensation_ += (std::abs(sum_) >= std::abs(x)) ? (sum_ - t) + x : (x - t) + sum_;
+        sum_ = t;
+    }
+    double value() const { return sum_ + compensation_; }
+
+private:
+    double sum_ = 0.0;
+    double compensation_ = 0.0;
+};
 
 struct VarianceResult {
     double variance = 0.0;
@@ -129,16 +192,18 @@ VarianceResult outside_variance(const DetMap<W>& hpsi, const std::vector<Det<W>>
     if (verbose) std::cout << "\nOperated state (H | psi >)\n";
 
     VarianceResult result;
+    CompensatedSum variance;
     hpsi.for_each([&](const Det<W>& key, double value) {
         const bool inside = in_psi.contains(key);
         if (!inside) {
-            result.variance += value * value;
+            variance.add(value * value);
             ++result.n_outside;
         }
         if (verbose) {
             std::cout << (inside ? "inside  : " : "outside : ") << det_to_occupation(key, norb) << " : " << value << '\n';
         }
     });
+    result.variance = variance.value();
     return result;
 }
 
