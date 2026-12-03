@@ -23,7 +23,7 @@ To compile DiceVariance use cmake as follows
 ```shell
 mkdir build
 cd build
-cmake ..
+cmake -DCMAKE_BUILD_TYPE=Release ..
 make
 ```
 
