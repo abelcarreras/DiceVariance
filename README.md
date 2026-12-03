@@ -31,9 +31,13 @@ If no build type is given, Release is used. Optional CMake settings:
 
 | Option | Default | Effect |
 |---|---|---|
+| `-DDICEVAR_OPENMP=ON` | ON | parallelize with OpenMP when available (otherwise a serial build) |
 | `-DDICEVAR_LTO=ON` | ON | link-time optimization in optimized builds |
 | `-DDICEVAR_NATIVE=ON` | OFF | optimize for the CPU of the build machine (`-march=native`) |
-| `-DDICEVAR_TRACE=ON` | OFF | print the FCIDUMP and every excitation (very slow, only for tiny cases) |
+| `-DDICEVAR_TRACE=ON` | OFF | print the FCIDUMP and every connection (very slow, single thread, only for tiny cases) |
+
+On macOS, Apple clang needs the OpenMP runtime from Homebrew (`brew install libomp`);
+CMake finds it automatically.
 
 Usage
 -----
@@ -47,6 +51,13 @@ DiceVar --verbose  # also lists the wave function and every component of H|psi>
 ```
 
 Up to 256 orbitals are supported; the number of orbitals in FCIDUMP and dets.bin must match.
+
+The calculation runs on `OMP_NUM_THREADS` threads (all cores by default), e.g. in a
+Slurm job with `export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK`. Results do not depend on
+the number of threads. Determinants are processed in batches whose buffered
+contributions use about `--buffer-mb` MB (default 512); this memory comes on top of
+H|psi> itself, which takes roughly 25–50 bytes per connected configuration with up to
+32 orbitals (8 more per configuration for each further 32 orbitals).
 
 To generate dets.bin prepare a Dice calculation using the 
 following keyword in the input:

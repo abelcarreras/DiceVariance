@@ -9,6 +9,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type (Debug, Release, RelWithDebInfo, MinSizeRel)" FORCE)
 endif()
 
+option(DICEVAR_OPENMP "Parallelize with OpenMP when available" ON)
 option(DICEVAR_LTO "Use link-time optimization in optimized builds when supported" ON)
 option(DICEVAR_NATIVE "Optimize for the CPU of the build machine (the binary may not run on other CPUs)" OFF)
 option(DICEVAR_TRACE "Print the FCIDUMP and every excitation (very slow, only for tiny test cases)" OFF)
@@ -17,6 +18,30 @@ add_executable(DiceVar reading.cpp printing.cpp conversion.cpp main.cpp)
 
 if(DICEVAR_TRACE)
     target_compile_definitions(DiceVar PRIVATE DICEVAR_TRACE)
+endif()
+
+if(DICEVAR_OPENMP)
+    # Apple clang has no OpenMP runtime of its own: use Homebrew's libomp
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang" AND NOT OpenMP_CXX_FLAGS)
+        execute_process(COMMAND brew --prefix libomp
+            OUTPUT_VARIABLE DICEVAR_BREW_LIBOMP OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+        find_path(DICEVAR_LIBOMP_INCLUDE omp.h NO_DEFAULT_PATH
+            PATHS ${DICEVAR_BREW_LIBOMP}/include /opt/homebrew/opt/libomp/include /usr/local/opt/libomp/include)
+        find_library(DICEVAR_LIBOMP_LIBRARY omp NO_DEFAULT_PATH
+            PATHS ${DICEVAR_BREW_LIBOMP}/lib /opt/homebrew/opt/libomp/lib /usr/local/opt/libomp/lib)
+        if(DICEVAR_LIBOMP_INCLUDE AND DICEVAR_LIBOMP_LIBRARY)
+            set(OpenMP_CXX_FLAGS "-Xclang -fopenmp -I${DICEVAR_LIBOMP_INCLUDE}")
+            set(OpenMP_CXX_LIB_NAMES "omp")
+            set(OpenMP_omp_LIBRARY "${DICEVAR_LIBOMP_LIBRARY}")
+        endif()
+    endif()
+
+    find_package(OpenMP COMPONENTS CXX)
+    if(OpenMP_CXX_FOUND)
+        target_link_libraries(DiceVar PRIVATE OpenMP::OpenMP_CXX)
+    else()
+        message(WARNING "OpenMP not found: DiceVar will run on a single thread (on macOS: brew install libomp)")
+    endif()
 endif()
 
 if(DICEVAR_LTO)

@@ -49,6 +49,37 @@ inline Det<W> unoccupied(const Det<W>& mask, const Det<W>& d) {
     return r;
 }
 
+// Spin-orbitals set in mask and occupied in d
+template <int W>
+inline Det<W> occupied(const Det<W>& mask, const Det<W>& d) {
+    Det<W> r;
+    for (int k = 0; k < W; ++k) r.w[k] = mask.w[k] & d.w[k];
+    return r;
+}
+
+// Number of set bits
+template <int W>
+inline int count(const Det<W>& d) {
+    int n = 0;
+    for (std::uint64_t x : d.w) n += std::popcount(x);
+    return n;
+}
+
+inline std::uint64_t mix64(std::uint64_t x) {  // splitmix64 finalizer
+    x ^= x >> 30; x *= 0xbf58476d1ce4e5b9ULL;
+    x ^= x >> 27; x *= 0x94d049bb133111ebULL;
+    x ^= x >> 31;
+    return x;
+}
+
+// 64-bit hash of a determinant; all bits are well mixed
+template <int W>
+inline std::uint64_t det_hash(const Det<W>& d) {
+    std::uint64_t h = 0;
+    for (int k = 0; k < W; ++k) h = mix64(h + d.w[k] + 0x9e3779b97f4a7c15ULL);
+    return h;
+}
+
 // Bits of d strictly above position p
 template <int W>
 inline Det<W> bits_above(const Det<W>& d, int p) {
@@ -159,22 +190,10 @@ private:
     std::size_t mask_ = 0;
     std::size_t size_ = 0;
 
-    static std::uint64_t mix64(std::uint64_t x) {  // splitmix64 finalizer
-        x ^= x >> 30; x *= 0xbf58476d1ce4e5b9ULL;
-        x ^= x >> 27; x *= 0x94d049bb133111ebULL;
-        x ^= x >> 31;
-        return x;
-    }
-
-    static std::uint64_t hash(const Det<W>& d) {
-        std::uint64_t h = 0;
-        for (int k = 0; k < W; ++k) h = mix64(h + d.w[k] + 0x9e3779b97f4a7c15ULL);
-        return h;
-    }
-
     // Index of the slot holding key, or of the empty slot where it would go
+    // (uses the low bits of the hash; shards use the high bits)
     std::size_t find_index(const Det<W>& key) const {
-        std::size_t i = hash(key) & mask_;
+        std::size_t i = det_hash(key) & mask_;
         while (!(slots_[i].key == key) && !slots_[i].key.empty()) i = (i + 1) & mask_;
         return i;
     }
