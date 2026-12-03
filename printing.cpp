@@ -4,7 +4,7 @@
 # include "definitions.h"
 # include <iostream>
 
-void print_fcidump(FCIDUMP fcidump) {
+void print_fcidump(const FCIDUMP& fcidump) {
 
     auto spin = [](int p) { return p % 2; };  // return spin from spinorbital number
 

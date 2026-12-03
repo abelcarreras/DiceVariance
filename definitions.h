@@ -40,7 +40,7 @@ inline size_t idx4(int p, int q, int r, int s, int norb) {
 // IO functions
 FCIDUMP read_fcidump(const std::string& filename);
 WFN read_determinants(const std::string& filename);
-void print_fcidump(FCIDUMP fcidump);
+void print_fcidump(const FCIDUMP& fcidump);
 
 // Conversions
 std::vector<int> occupation_to_spinorbitals(const std::string& occ);
